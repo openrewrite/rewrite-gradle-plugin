@@ -1,3 +1,8 @@
+pluginManagement {
+    // Ahead of the plugins below, which resolve from these repositories
+    apply(from = "gradle/maven-central-mirror.gradle")
+}
+
 rootProject.name = "rewrite-gradle-plugin"
 
 include("plugin")

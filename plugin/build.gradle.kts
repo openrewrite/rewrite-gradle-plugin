@@ -41,12 +41,12 @@ repositories {
         }
     }
 
-    val codegenomeUsername = providers.gradleProperty("codegenomeUsername").getOrElse("")
-    val codegenomePassword = providers.gradleProperty("codegenomePassword").getOrElse("")
+    // Read under every name rewrite-build-gradle-plugin accepts, by gradle/maven-central-mirror.gradle
+    val codegenomeUsername = gradle.extra["cgpUsername"] as String
+    val codegenomePassword = gradle.extra["cgpPassword"] as String
     val codegenomeConfigured = codegenomeUsername.isNotEmpty() && codegenomePassword.isNotEmpty()
     if (codegenomeConfigured) {
-        // CGP is the only source of org.openrewrite and io.moderne artifacts; group-scoped to
-        // the artifacts it serves so an outage can't break resolution of third-party releases.
+        // CGP is the only source of org.openrewrite and io.moderne artifacts
         maven {
             name = "codegenome"
             url = uri("https://artifacts.codegenomeproject.org/maven")
@@ -171,12 +171,10 @@ dependencies {
     "rewriteDependencies"("org.openrewrite:rewrite-maven")
     "rewriteDependencies"("com.fasterxml.jackson.module:jackson-module-kotlin:2.17.2")
     "rewriteDependencies"("io.micrometer:micrometer-core:1.9.+")
-    "rewriteDependencies"("com.google.guava:guava:latest.release")
     "rewriteDependencies"("org.rocksdb:rocksdbjni:8.8.1")
     implementation(platform("org.openrewrite:rewrite-bom:$latest"))
     compileOnly("com.android.tools.build:gradle:7.0.4")
-    compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:latest.release")
-    compileOnly("com.google.guava:guava:latest.release")
+    compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20")
 
     testImplementation(kotlin("stdlib"))
     testImplementation(platform("org.junit:junit-bom:5.+"))
@@ -217,17 +215,22 @@ tasks.withType<Test>().configureEach {
     // Hand the same credentials to the builds TestKit launches, so they resolve org.openrewrite from
     // where this build did. An argument provider without annotated inputs keeps them out of the task
     // input fingerprint.
-    val codegenomeUsername = providers.gradleProperty("codegenomeUsername")
-    val codegenomePassword = providers.gradleProperty("codegenomePassword")
+    val codegenomeUsername = gradle.extra["cgpUsername"] as String
+    val codegenomePassword = gradle.extra["cgpPassword"] as String
     jvmArgumentProviders.add(CommandLineArgumentProvider {
-        val username = codegenomeUsername.orNull
-        val password = codegenomePassword.orNull
-        if (username.isNullOrEmpty() || password.isNullOrEmpty()) {
+        if (codegenomeUsername.isEmpty() || codegenomePassword.isEmpty()) {
             emptyList()
         } else {
-            listOf("-DcodegenomeUsername=$username", "-DcodegenomePassword=$password")
+            listOf("-DcodegenomeUsername=$codegenomeUsername", "-DcodegenomePassword=$codegenomePassword")
         }
     })
+    // The environment is not a task input, so the mirror's credentials stay out of the fingerprint too
+    @Suppress("UNCHECKED_CAST")
+    environment(gradle.extra["mavenCentralMirrorEnvironment"] as Map<String, String>)
+}
+
+tasks.named<Copy>("processTestResources") {
+    from(rootProject.file("gradle/maven-central-mirror.gradle"))
 }
 
 val gVP = tasks.register("generateVersionsProperties") {

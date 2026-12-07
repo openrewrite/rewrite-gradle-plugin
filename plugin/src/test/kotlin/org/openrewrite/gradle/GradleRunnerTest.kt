@@ -22,6 +22,15 @@ import java.lang.management.ManagementFactory
 
 val gradleVersion: String? = System.getProperty("org.openrewrite.test.gradleVersion")
 
+// The script this build's own settings apply, in the settings of every build the tests launch
+private val mavenCentralMirrorInitScript: File by lazy {
+    val mirror = GradleRunnerTest::class.java.getResource("/maven-central-mirror.gradle")!!
+    File.createTempFile("maven-central-mirror", ".init.gradle").apply {
+        deleteOnExit()
+        writeText("settingsEvaluated { it.apply from: '$mirror' }")
+    }
+}
+
 interface GradleRunnerTest {
 
     fun runGradle(testDir: File, vararg args: String): BuildResult {
@@ -41,7 +50,7 @@ interface GradleRunnerTest {
                     withGradleVersion(gradleVersion)
                 }
             }
-            .withArguments(*args, "--info", "--stacktrace")
+            .withArguments(*args, "--info", "--stacktrace", "--init-script", mavenCentralMirrorInitScript.absolutePath)
             .withPluginClasspath()
             .forwardOutput()
     }
