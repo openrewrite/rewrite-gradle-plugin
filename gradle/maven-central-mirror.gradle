@@ -1,0 +1,72 @@
+// What Maven Central and the plugin portal would serve comes from the mirror CI names, or else from the Code Genome
+// Project's Maven cache, as rewrite-build-gradle-plugin's MavenCentralMirror does for the builds that apply it.
+// Central answers shared CI runners with HTTP 429. Without credentials every repository stays as declared.
+// Applied to the settings of this build and of the builds its tests launch, down to Gradle 4.10.
+import org.gradle.util.GradleVersion
+
+// The names RewriteDependencyRepositoriesPlugin reads. A property set to "" means no credentials.
+def firstPropertyOrEnvironment = { String environmentVariable, List<String> names ->
+    def setNames = names.findAll { settings.hasProperty(it) }
+    setNames ? (setNames.collect { settings[it] as String }.find() ?: '') : (System.getenv(environmentVariable) ?: '')
+}
+def cgpUsername = firstPropertyOrEnvironment('CODEGENOME_USERNAME', ['codegenomeUsername', 'codeGenomeUsername'])
+def cgpPassword = firstPropertyOrEnvironment('CODEGENOME_TOKEN', ['codegenomePassword', 'codeGenomeToken'])
+
+def mirror = ['URL', 'USERNAME', 'PASSWORD'].collectEntries {
+    ["MAVEN_CENTRAL_MIRROR_$it".toString(), System.getenv("MAVEN_CENTRAL_MIRROR_$it") ?: '']
+}
+if (!mirror.values().every()) {
+    mirror = cgpUsername && cgpPassword ? [
+            MAVEN_CENTRAL_MIRROR_URL     : 'https://artifacts.codegenomeproject.org/maven-public/',
+            MAVEN_CENTRAL_MIRROR_USERNAME: cgpUsername,
+            MAVEN_CENTRAL_MIRROR_PASSWORD: cgpPassword
+    ] : [:]
+}
+
+// For plugin/build.gradle.kts, which hands the mirror to its tests as the environment this script reads
+gradle.ext.cgpUsername = cgpUsername
+gradle.ext.cgpPassword = cgpPassword
+gradle.ext.mavenCentralMirrorEnvironment = mirror
+
+if (!mirror) {
+    return
+}
+
+def mirrorUrl = mirror.MAVEN_CENTRAL_MIRROR_URL
+// CGP's maven-public serves a version list from Central ahead of the portal, so a plugin both list would resolve as
+// Central has it. The portal's own repository is beside it.
+def pluginPortalUrl = mirrorUrl.replaceFirst('/maven-public/?$', '/gradle-plugins/')
+// The plugin portal redirects to Central for whatever it does not host itself
+def centralHosts = ['repo.maven.apache.org', 'repo1.maven.org', 'plugins.gradle.org'] as Set
+// Repository content filtering arrived in Gradle 5.1
+def supportsContentFiltering = GradleVersion.current() >= GradleVersion.version('5.1')
+
+// Repointed where they stand, so a repository keeps its place in the order and its content filters
+def redirect = { RepositoryHandler repositories ->
+    repositories.withType(MavenArtifactRepository).all { MavenArtifactRepository repo ->
+        def host = repo.url?.host
+        if (centralHosts.contains(host)) {
+            repo.url = host == 'plugins.gradle.org' ? pluginPortalUrl : mirrorUrl
+            repo.credentials {
+                username = mirror.MAVEN_CENTRAL_MIRROR_USERNAME
+                password = mirror.MAVEN_CENTRAL_MIRROR_PASSWORD
+            }
+            if (supportsContentFiltering) {
+                repo.mavenContent { releasesOnly() }
+            }
+        }
+    }
+}
+
+// Gradle falls back to the plugin portal only when none is declared, and only a declared one can be redirected
+if (pluginManagement.repositories.isEmpty()) {
+    pluginManagement.repositories.gradlePluginPortal()
+}
+redirect(pluginManagement.repositories)
+if (settings.hasProperty('dependencyResolutionManagement')) {
+    redirect(dependencyResolutionManagement.repositories)
+}
+gradle.allprojects {
+    redirect(buildscript.repositories)
+    redirect(repositories)
+}
