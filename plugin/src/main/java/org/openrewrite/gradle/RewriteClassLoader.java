@@ -56,7 +56,7 @@ public class RewriteClassLoader extends URLClassLoader {
      * to be loaded by their parent ClassLoader to avoid <code>ClassCastException</code>s. In the case
      * of Android Gradle plugin classes, we use the ClassLoader of the plugin.
      */
-    protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+    @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
         synchronized (getClassLoadingLock(name)) {
             Class<?> foundClass = findLoadedClass(name);
             if (foundClass == null) {

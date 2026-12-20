@@ -128,6 +128,7 @@ public class DefaultProjectParser implements GradleProjectParser {
 
     @Nullable
     private DirCache dirCache;
+
     private boolean dirCacheInitialized;
 
     @Nullable
@@ -1365,8 +1366,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         return source;
     }
 
-    @Nullable
-    private DirCache dirCache() {
+    private @Nullable DirCache dirCache() {
         if (!dirCacheInitialized) {
             dirCacheInitialized = true;
             if (repository != null) {
