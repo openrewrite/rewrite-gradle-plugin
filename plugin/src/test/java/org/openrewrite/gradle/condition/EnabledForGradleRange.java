@@ -19,12 +19,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.lang.annotation.*;
 
-@Target({ ElementType.TYPE, ElementType.METHOD })
+@Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @ExtendWith(EnabledForGradleRangeCondition.class)
 public @interface EnabledForGradleRange {
     String min() default "";
+
     String max() default "";
+
     String disabledReason() default "";
 }
