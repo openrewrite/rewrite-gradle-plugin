@@ -1206,6 +1206,151 @@ class RewriteRunTest : RewritePluginTest {
             .isEqualTo("jonathan")
     }
 
+    @EnabledForGradleRange(min = "7.4")
+    @Test
+    fun `source files record the path and the published coordinate of their project`(
+        @TempDir projectDir: File
+    ) {
+        gradleProject(projectDir) {
+            settingsGradle(
+                """
+                rootProject.name = 'same-named-projects'
+
+                include("recipe")
+                include("orders:api")
+                include("billing:api")
+            """
+            )
+            buildGradle(
+                """
+                plugins {
+                    id("java")
+                    id("org.openrewrite.rewrite")
+                }
+
+                allprojects {
+                    ${repositories(20)}
+                }
+
+                rewrite {
+                    activeRecipe("com.example.ShowJavaProject")
+                }
+
+                dependencies {
+                    rewrite(project(":recipe"))
+                }
+            """
+            )
+            subproject("recipe") {
+                buildGradle(
+                    """
+                    plugins {
+                        id("java")
+                    }
+
+                    dependencies {
+                        compileOnly("org.openrewrite:rewrite-java:latest.release")
+                    }
+                """
+                )
+                sourceSet("main") {
+                    java(
+                        """
+                        package com.example;
+
+                        import org.openrewrite.ExecutionContext;
+                        import org.openrewrite.Recipe;
+                        import org.openrewrite.Tree;
+                        import org.openrewrite.TreeVisitor;
+                        import org.openrewrite.java.marker.JavaProject;
+                        import org.openrewrite.marker.SearchResult;
+
+                        public class ShowJavaProject extends Recipe {
+                            @Override
+                            public String getDisplayName() {
+                                return "Show the Java project";
+                            }
+
+                            @Override
+                            public String getDescription() {
+                                return "Show the project a source file belongs to.";
+                            }
+
+                            @Override
+                            public TreeVisitor<?, ExecutionContext> getVisitor() {
+                                return new TreeVisitor<Tree, ExecutionContext>() {
+                                    @Override
+                                    public Tree visit(Tree tree, ExecutionContext ctx) {
+                                        if (tree == null) {
+                                            return null;
+                                        }
+                                        JavaProject project = tree.getMarkers().findFirst(JavaProject.class).orElse(null);
+                                        if (project == null) {
+                                            return tree;
+                                        }
+                                        JavaProject.Publication p = project.getPublication();
+                                        return SearchResult.found(tree, project.getProjectName() + " " + (p == null ?
+                                                "unpublished" :
+                                                p.getGroupId() + ":" + p.getArtifactId() + ":" + p.getVersion()));
+                                    }
+                                };
+                            }
+                        }
+                    """
+                    )
+                }
+            }
+            subproject("orders/api") {
+                buildGradle(
+                    """
+                    plugins {
+                        id("java")
+                        id("maven-publish")
+                    }
+
+                    group = "com.example"
+                    version = "1.0"
+
+                    publishing {
+                        publications {
+                            maven(MavenPublication) {
+                                artifactId = "orders-client"
+                                from(components.java)
+                            }
+                        }
+                    }
+                """
+                )
+                sourceSet("main") {
+                    java("public class Orders {}")
+                }
+            }
+            subproject("billing/api") {
+                buildGradle(
+                    """
+                    plugins {
+                        id("java")
+                    }
+
+                    group = "com.example"
+                    version = "1.0"
+                """
+                )
+                sourceSet("main") {
+                    java("public class Billing {}")
+                }
+            }
+        }
+
+        val result = runGradle(projectDir, taskName())
+        assertThat(result.task(":${taskName()}")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        assertThat(projectDir.resolve("orders/api/src/main/java/Orders.java").readText())
+            .isEqualTo("/*~~(:orders:api com.example:orders-client:1.0)~~>*/public class Orders {}")
+        assertThat(projectDir.resolve("billing/api/src/main/java/Billing.java").readText())
+            .isEqualTo("/*~~(:billing:api unpublished)~~>*/public class Billing {}")
+    }
+
     @Test
     fun overlappingSourceSet(@TempDir buildRoot: File) {
         gradleProject(buildRoot) {
