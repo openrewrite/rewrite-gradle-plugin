@@ -64,6 +64,8 @@ internal object TestKitRepositories {
             lines += listOf(
                 "    content {",
                 """        includeGroupByRegex("(org[.]openrewrite|io[.]moderne).*")""",
+                // The published rewrite modules depend on backpatches of other groups' artifacts
+                """        includeVersionByRegex(".*", ".*", ".*-backpatch-.*")""",
                 "    }"
             )
         }
