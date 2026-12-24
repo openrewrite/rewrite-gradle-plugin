@@ -85,12 +85,12 @@ class AndroidProjectParser {
     }
 
     SourceFileStream parseProjectSourceSets(Project project,
-                                            ProgressBar progressBar,
-                                            Path buildDir,
-                                            Set<Path> alreadyParsed,
-                                            Collection<PathMatcher> exclusions,
-                                            ExecutionContext ctx,
-                                            OmniParser omniParser) {
+            ProgressBar progressBar,
+            Path buildDir,
+            Set<Path> alreadyParsed,
+            Collection<PathMatcher> exclusions,
+            ExecutionContext ctx,
+            OmniParser omniParser) {
         SourceFileStream sourceFileStream = SourceFileStream.build(
                 project.getPath(),
                 projectName -> progressBar.intermediateResult(":" + projectName));
@@ -254,7 +254,7 @@ class AndroidProjectParser {
     }
 
     private void addProjectVariant(List<AndroidProjectVariant> projectVariants,
-                                   DomainObjectSet<? extends BaseVariant> variantSet) {
+            DomainObjectSet<? extends BaseVariant> variantSet) {
         variantSet.stream().map(AndroidProjectVariant::fromBaseVariant).forEach(projectVariants::add);
     }
 
@@ -297,17 +297,17 @@ class AndroidProjectParser {
     }
 
     private Stream<SourceFile> parseJavaFiles(List<Path> javaPaths,
-                                              ExecutionContext ctx,
-                                              Charset javaSourceCharset,
-                                              JavaVersion javaVersion,
-                                              Set<Path> dependencyPaths,
-                                              JavaTypeCache javaTypeCache) {
+            ExecutionContext ctx,
+            Charset javaSourceCharset,
+            JavaVersion javaVersion,
+            Set<Path> dependencyPaths,
+            JavaTypeCache javaTypeCache) {
         return Stream.of((Supplier<JavaParser>) () -> JavaParser.fromJavaVersion()
-                        .classpath(dependencyPaths)
-                        .styles(styles)
-                        .typeCache(javaTypeCache)
-                        .logCompilationWarningsAndErrors(rewriteExtension.getLogCompilationWarningsAndErrors())
-                        .build())
+                .classpath(dependencyPaths)
+                .styles(styles)
+                .typeCache(javaTypeCache)
+                .logCompilationWarningsAndErrors(rewriteExtension.getLogCompilationWarningsAndErrors())
+                .build())
                 .map(Supplier::get)
                 .flatMap(jp -> {
                     view(ctx).setCharset(javaSourceCharset);
@@ -317,16 +317,16 @@ class AndroidProjectParser {
     }
 
     private Stream<SourceFile> parseKotlinFiles(List<Path> kotlinPaths,
-                                                ExecutionContext ctx,
-                                                JavaVersion javaVersion,
-                                                Set<Path> dependencyPaths,
-                                                JavaTypeCache javaTypeCache) {
+            ExecutionContext ctx,
+            JavaVersion javaVersion,
+            Set<Path> dependencyPaths,
+            JavaTypeCache javaTypeCache) {
         return Stream.of((Supplier<KotlinParser>) () -> KotlinParser.builder()
-                        .classpath(dependencyPaths)
-                        .styles(styles)
-                        .typeCache(javaTypeCache)
-                        .logCompilationWarningsAndErrors(rewriteExtension.getLogCompilationWarningsAndErrors())
-                        .build())
+                .classpath(dependencyPaths)
+                .styles(styles)
+                .typeCache(javaTypeCache)
+                .logCompilationWarningsAndErrors(rewriteExtension.getLogCompilationWarningsAndErrors())
+                .build())
                 .map(Supplier::get)
                 .flatMap(kp -> {
                     view(ctx).setCharset(StandardCharsets.UTF_8); // Kotlin requires UTF-8

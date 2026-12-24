@@ -28,33 +28,33 @@ import static org.junit.platform.commons.support.AnnotationSupport.findAnnotatio
 
 abstract class BooleanExecutionCondition<A extends Annotation> implements ExecutionCondition {
 
-	protected final Class<A> annotationType;
-	private final String enabledReason;
-	private final String disabledReason;
-	private final Function<A, String> customDisabledReason;
+    protected final Class<A> annotationType;
+    private final String enabledReason;
+    private final String disabledReason;
+    private final Function<A, String> customDisabledReason;
 
-	BooleanExecutionCondition(Class<A> annotationType, String enabledReason, String disabledReason,
-			Function<A, String> customDisabledReason) {
+    BooleanExecutionCondition(Class<A> annotationType, String enabledReason, String disabledReason,
+            Function<A, String> customDisabledReason) {
 
-		this.annotationType = annotationType;
-		this.enabledReason = enabledReason;
-		this.disabledReason = disabledReason;
-		this.customDisabledReason = customDisabledReason;
-	}
+        this.annotationType = annotationType;
+        this.enabledReason = enabledReason;
+        this.disabledReason = disabledReason;
+        this.customDisabledReason = customDisabledReason;
+    }
 
-	@Override
-	public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
-		return findAnnotation(context.getElement(), this.annotationType) //
-				.map(annotation -> isEnabled(annotation) ? enabled(this.enabledReason) :
-						disabled(this.disabledReason, this.customDisabledReason.apply(annotation))) //
-				.orElseGet(this::enabledByDefault);
-	}
+    @Override
+    public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
+        return findAnnotation(context.getElement(), this.annotationType) //
+                .map(annotation -> isEnabled(annotation) ? enabled(this.enabledReason) :
+                        disabled(this.disabledReason, this.customDisabledReason.apply(annotation))) //
+                .orElseGet(this::enabledByDefault);
+    }
 
-	abstract boolean isEnabled(A annotation);
+    abstract boolean isEnabled(A annotation);
 
-	private ConditionEvaluationResult enabledByDefault() {
-		String reason = String.format("@%s is not present", this.annotationType.getSimpleName());
-		return enabled(reason);
-	}
+    private ConditionEvaluationResult enabledByDefault() {
+        String reason = String.format("@%s is not present", this.annotationType.getSimpleName());
+        return enabled(reason);
+    }
 
 }

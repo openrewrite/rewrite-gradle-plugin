@@ -287,6 +287,7 @@ public class RewriteExtension {
 
     @Nullable
     private String rewritePolyglotVersion;
+
     public String getRewritePolyglotVersion() {
         if (rewritePolyglotVersion == null) {
             return getVersionProps().getProperty("org.openrewrite:rewrite-polyglot");
@@ -296,6 +297,7 @@ public class RewriteExtension {
 
     @Nullable
     private String rewriteGradleModelVersion;
+
     public String getRewriteGradleModelVersion() {
         if (rewriteGradleModelVersion == null) {
             rewriteGradleModelVersion = getVersionProps().getProperty("org.openrewrite.gradle.tooling:model");

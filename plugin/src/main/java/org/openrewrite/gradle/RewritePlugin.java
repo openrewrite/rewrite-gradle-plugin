@@ -154,13 +154,13 @@ public class RewritePlugin implements Plugin<Project> {
                         }
                         return 2;
                     })).forEach(sourceSet -> {
-                        for (File file : sourceSet.getAllJava().getSourceDirectories().getFiles()) {
-                            if (!sourceDirs.add(file.getAbsolutePath())) {
-                                TaskProvider<Task> compileTask = project.getTasks().named(sourceSet.getCompileJavaTaskName());
-                                compileTask.configure(task -> task.setEnabled(false));
-                            }
-                        }
-                    }));
+                for (File file : sourceSet.getAllJava().getSourceDirectories().getFiles()) {
+                    if (!sourceDirs.add(file.getAbsolutePath())) {
+                        TaskProvider<Task> compileTask = project.getTasks().named(sourceSet.getCompileJavaTaskName());
+                        compileTask.configure(task -> task.setEnabled(false));
+                    }
+                }
+            }));
         });
     }
 

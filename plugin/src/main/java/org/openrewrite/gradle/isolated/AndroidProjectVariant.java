@@ -38,11 +38,11 @@ class AndroidProjectVariant {
     private final Set<Path> runtimeClasspath;
 
     AndroidProjectVariant(String name,
-                          Map<String, Set<Path>> javaSourceSets,
-                          Map<String, Set<Path>> kotlinSourceSets,
-                          Map<String, Set<Path>> resourcesSourceSets,
-                          Set<Path> compileClasspath,
-                          Set<Path> runtimeClasspath) {
+            Map<String, Set<Path>> javaSourceSets,
+            Map<String, Set<Path>> kotlinSourceSets,
+            Map<String, Set<Path>> resourcesSourceSets,
+            Set<Path> compileClasspath,
+            Set<Path> runtimeClasspath) {
         this.name = name;
         this.javaSourceSets = javaSourceSets;
         this.kotlinSourceSets = kotlinSourceSets;
