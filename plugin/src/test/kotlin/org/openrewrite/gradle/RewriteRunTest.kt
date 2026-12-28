@@ -1352,6 +1352,62 @@ class RewriteRunTest : RewritePluginTest {
     }
 
     @Test
+    fun submoduleOfAParallelBuildHasItsDependencies(@TempDir projectDir: File) {
+        gradleProject(projectDir) {
+            rewriteYaml(
+                """
+                type: specs.openrewrite.org/v1beta/recipe
+                name: org.openrewrite.FindLogger
+                displayName: Find loggers
+                description: Find uses of a type that comes from a dependency.
+                recipeList:
+                  - org.openrewrite.java.search.FindTypes:
+                      fullyQualifiedTypeName: org.slf4j.Logger
+            """
+            )
+            buildGradle(
+                """
+                plugins {
+                    id("java")
+                    id("org.openrewrite.rewrite")
+                }
+
+                $REPOSITORIES
+
+                rewrite {
+                    activeRecipe("org.openrewrite.FindLogger")
+                }
+            """
+            )
+            subproject("api") {
+                buildGradle(
+                    """
+                    plugins {
+                        id("java")
+                    }
+
+                    $REPOSITORIES
+
+                    dependencies {
+                        implementation("org.slf4j:slf4j-api:2.0.17")
+                    }
+                """
+                )
+                sourceSet("main") {
+                    java("public class A { org.slf4j.Logger log; }")
+                }
+            }
+        }
+        projectDir.resolve("gradle.properties").appendText("\norg.gradle.parallel=true\n")
+
+        val result = runGradle(projectDir, taskName())
+        assertThat(result.task(":${taskName()}")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        assertThat(projectDir.resolve("api/src/main/java/A.java").readText())
+            .isEqualTo("public class A { /*~~>*/org.slf4j.Logger log; }")
+    }
+
+    @Test
     fun overlappingSourceSet(@TempDir buildRoot: File) {
         gradleProject(buildRoot) {
             rewriteYaml(

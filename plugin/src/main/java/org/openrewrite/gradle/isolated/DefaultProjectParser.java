@@ -19,6 +19,7 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.binder.jvm.JvmHeapPressureMetrics;
 import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.gradle.api.internal.project.ProjectInternal;
 import org.gradle.api.NamedDomainObjectContainer;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
@@ -671,10 +672,21 @@ public class DefaultProjectParser implements GradleProjectParser {
         Set<Path> alreadyParsed = new HashSet<>();
         if (project == project.getRootProject()) {
             for (Project subProject : project.getSubprojects()) {
-                builder = Stream.concat(builder, parse(subProject, alreadyParsed, ctx));
+                builder = Stream.concat(builder, parseSubproject(subProject, alreadyParsed, ctx));
             }
         }
         return Stream.concat(builder, parse(project, alreadyParsed, ctx)).map(this::logParseErrors);
+    }
+
+    /**
+     * In a parallel build, Gradle 9 resolves a project's configurations only for a thread that holds the project's lock,
+     * and a task holds just that of its own project.
+     */
+    private Stream<SourceFile> parseSubproject(Project subproject, Set<Path> alreadyParsed, ExecutionContext ctx) {
+        if (GradleVersion.current().getBaseVersion().compareTo(GradleVersion.version("9.0")) < 0) {
+            return parse(subproject, alreadyParsed, ctx);
+        }
+        return ((ProjectInternal) subproject).getOwner().fromMutableState(p -> parse(p, alreadyParsed, ctx));
     }
 
     public Stream<SourceFile> parse(Project subproject, Set<Path> alreadyParsed, ExecutionContext ctx) {
