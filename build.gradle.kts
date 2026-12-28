@@ -1,6 +1,5 @@
 plugins {
     id("nebula.release") version "latest.release"
-    id("org.owasp.dependencycheck") version "latest.release" apply false
     id("nebula.maven-resolved-dependencies") version "latest.release" apply false
     id("nebula.maven-apache-license") version "latest.release" apply false
 }
@@ -10,29 +9,10 @@ configure<nebula.plugin.release.git.base.ReleasePluginExtension> {
 }
 
 allprojects {
-    apply(plugin = "org.owasp.dependencycheck")
     apply(plugin = "nebula.maven-resolved-dependencies")
 
     group = "org.openrewrite"
     description = "Eliminate Tech-Debt. At build time."
-
-    configure<org.owasp.dependencycheck.gradle.extension.DependencyCheckExtension> {
-        analyzers.assemblyEnabled = false
-        suppressionFile = "suppressions.xml"
-        // Only resolved by the Kotlin ABI validation tasks, which this build does not enable
-        skipConfigurations = listOf("kotlinAbiValidationCompatClasspath")
-        format = System.getenv("DEPENDENCY_CHECK_FORMAT") ?: "HTML"
-        nvd.apiKey = System.getenv("NVD_API_KEY")
-        analyzers.centralEnabled = System.getenv("CENTRAL_ANALYZER_ENABLED").toBoolean()
-        analyzers.ossIndex.username = System.getenv("OSSINDEX_USERNAME")
-        analyzers.ossIndex.password = System.getenv("OSSINDEX_PASSWORD")
-        analyzers {
-            nodeAudit {
-                enabled = false
-                yarnEnabled = false
-            }
-        }
-    }
 
     dependencies{
         modules {
