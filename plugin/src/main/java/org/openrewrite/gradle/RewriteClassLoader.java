@@ -27,11 +27,10 @@ import java.util.List;
  * <p>
  * This classloader exists to isolate rewrite's use of jackson from the rest of the build.
  */
-public class RewriteClassLoader extends URLClassLoader {
+class RewriteClassLoader extends URLClassLoader {
 
     private static final List<String> PARENT_LOADED_PACKAGES = Arrays.asList(
             "org.openrewrite.gradle.GradleProjectParser",
-            "org.openrewrite.gradle.DefaultRewriteExtension",
             "org.openrewrite.gradle.RewriteExtension",
             "org.slf4j",
             "org.gradle",
@@ -40,13 +39,13 @@ public class RewriteClassLoader extends URLClassLoader {
     private static final List<String> PLUGIN_LOADED_PACKAGES = Arrays.asList("com.android");
     private final ClassLoader pluginClassLoader;
 
-    public RewriteClassLoader(Collection<URL> artifacts, ClassLoader pluginClassLoader) {
+    RewriteClassLoader(Collection<URL> artifacts, ClassLoader pluginClassLoader) {
         super(artifacts.toArray(new URL[0]), RewriteClassLoader.class.getClassLoader());
         this.pluginClassLoader = pluginClassLoader;
         setDefaultAssertionStatus(true);
     }
 
-    public ClassLoader getPluginClassLoader() {
+    ClassLoader getPluginClassLoader() {
         return pluginClassLoader;
     }
 
@@ -79,11 +78,11 @@ public class RewriteClassLoader extends URLClassLoader {
         }
     }
 
-    protected boolean shouldBeParentLoaded(String name) {
+    private boolean shouldBeParentLoaded(String name) {
         return shouldBeLoaded(name, PARENT_LOADED_PACKAGES);
     }
 
-    protected boolean shouldBePluginLoaded(String name) {
+    private boolean shouldBePluginLoaded(String name) {
         return shouldBeLoaded(name, PLUGIN_LOADED_PACKAGES);
     }
 

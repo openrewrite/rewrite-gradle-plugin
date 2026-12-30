@@ -51,6 +51,6 @@ public class RewriteDryRunTask extends AbstractRewriteTask {
 
     @TaskAction
     public void run() {
-        getProjectParser().dryRun(getReportPath(), dumpGcActivity, throwable -> logger.info("Error during rewrite dry run", throwable));
+        projectParser().dryRun(getReportPath(), isDumpGcActivity(), throwable -> logger.info("Error during rewrite dry run", throwable));
     }
 }

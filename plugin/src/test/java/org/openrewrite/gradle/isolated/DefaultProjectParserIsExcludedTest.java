@@ -54,7 +54,7 @@ class DefaultProjectParserIsExcludedTest {
             git.add().addFilepattern(".gitignore").call();
             git.commit().setMessage("initial").call();
 
-            assertThat(DefaultProjectParser.isExcluded(repo, emptyList(), Paths.get("generated.txt")))
+            assertThat(DefaultProjectParser.isExcluded(repo, repo.readDirCache(), emptyList(), Paths.get("generated.txt")))
                     .as("untracked gitignored file should be excluded")
                     .isTrue();
         }
@@ -73,7 +73,7 @@ class DefaultProjectParserIsExcludedTest {
             git.add().addFilepattern(".gitignore").call();
             git.commit().setMessage("add gitignore").call();
 
-            assertThat(DefaultProjectParser.isExcluded(repo, emptyList(), Paths.get("tracked-ignored.txt")))
+            assertThat(DefaultProjectParser.isExcluded(repo, repo.readDirCache(), emptyList(), Paths.get("tracked-ignored.txt")))
                     .as("tracked gitignored file should NOT be excluded")
                     .isFalse();
         }
@@ -90,7 +90,7 @@ class DefaultProjectParserIsExcludedTest {
             git.add().addFilepattern(".gitignore").call();
             git.commit().setMessage("initial").call();
 
-            assertThat(DefaultProjectParser.isExcluded(repo, emptyList(), Paths.get("build/output.txt")))
+            assertThat(DefaultProjectParser.isExcluded(repo, repo.readDirCache(), emptyList(), Paths.get("build/output.txt")))
                     .as("untracked file in gitignored directory should be excluded")
                     .isTrue();
         }
@@ -109,14 +109,14 @@ class DefaultProjectParserIsExcludedTest {
             git.add().addFilepattern(".gitignore").call();
             git.commit().setMessage("add gitignore").call();
 
-            assertThat(DefaultProjectParser.isExcluded(repo, emptyList(), Paths.get("build/output.txt")))
+            assertThat(DefaultProjectParser.isExcluded(repo, repo.readDirCache(), emptyList(), Paths.get("build/output.txt")))
                     .as("tracked file in gitignored directory should NOT be excluded")
                     .isFalse();
         }
     }
 
     @Test
-    void sharedDirCacheMatchesPerCallResult(@TempDir Path tempDir) throws Exception {
+    void sharedDirCacheIsReusedAcrossPaths(@TempDir Path tempDir) throws Exception {
         try (Git git = Git.init().setDirectory(tempDir.toFile()).call()) {
             Repository repo = git.getRepository();
 
@@ -131,18 +131,15 @@ class DefaultProjectParserIsExcludedTest {
 
             assertThat(DefaultProjectParser.isExcluded(repo, dirCache, emptyList(), Paths.get("generated.txt")))
                     .as("untracked gitignored file, evaluated against a shared DirCache")
-                    .isTrue()
-                    .isEqualTo(DefaultProjectParser.isExcluded(repo, emptyList(), Paths.get("generated.txt")));
+                    .isTrue();
 
             assertThat(DefaultProjectParser.isExcluded(repo, dirCache, emptyList(), Paths.get("tracked-ignored.txt")))
                     .as("tracked gitignored file, evaluated against a shared DirCache")
-                    .isFalse()
-                    .isEqualTo(DefaultProjectParser.isExcluded(repo, emptyList(), Paths.get("tracked-ignored.txt")));
+                    .isFalse();
 
             assertThat(DefaultProjectParser.isExcluded(repo, dirCache, emptyList(), Paths.get("not-ignored.txt")))
                     .as("non-ignored file, evaluated against a shared DirCache")
-                    .isFalse()
-                    .isEqualTo(DefaultProjectParser.isExcluded(repo, emptyList(), Paths.get("not-ignored.txt")));
+                    .isFalse();
         }
     }
 
@@ -151,7 +148,7 @@ class DefaultProjectParserIsExcludedTest {
         Collection<PathMatcher> matchers = singletonList(
                 FileSystems.getDefault().getPathMatcher("glob:**/secret.properties"));
 
-        assertThat(DefaultProjectParser.isExcluded(null, matchers, Paths.get("config/secret.properties")))
+        assertThat(DefaultProjectParser.isExcluded(null, null, matchers, Paths.get("config/secret.properties")))
                 .as("path matching exclusion pattern should be excluded")
                 .isTrue();
     }
@@ -161,7 +158,7 @@ class DefaultProjectParserIsExcludedTest {
         Collection<PathMatcher> matchers = singletonList(
                 FileSystems.getDefault().getPathMatcher("glob:**/secret.properties"));
 
-        assertThat(DefaultProjectParser.isExcluded(null, matchers, Paths.get("config/application.properties")))
+        assertThat(DefaultProjectParser.isExcluded(null, null, matchers, Paths.get("config/application.properties")))
                 .as("path not matching exclusion pattern should not be excluded")
                 .isFalse();
     }
@@ -173,7 +170,7 @@ class DefaultProjectParserIsExcludedTest {
         Collection<PathMatcher> matchers = singletonList(
                 FileSystems.getDefault().getPathMatcher("glob:**/build.gradle"));
 
-        assertThat(DefaultProjectParser.isExcluded(null, matchers, Paths.get("build.gradle")))
+        assertThat(DefaultProjectParser.isExcluded(null, null, matchers, Paths.get("build.gradle")))
                 .as("root-level file should match **/build.gradle via leading-slash prefixing")
                 .isTrue();
     }
@@ -185,7 +182,7 @@ class DefaultProjectParserIsExcludedTest {
         Collection<PathMatcher> matchers = singletonList(
                 FileSystems.getDefault().getPathMatcher("glob:**/build.gradle"));
 
-        assertThat(DefaultProjectParser.isExcluded(null, matchers, Paths.get("/build.gradle")))
+        assertThat(DefaultProjectParser.isExcluded(null, null, matchers, Paths.get("/build.gradle")))
                 .as("root-level file with leading slash should match **/build.gradle directly")
                 .isTrue();
     }
@@ -196,7 +193,7 @@ class DefaultProjectParserIsExcludedTest {
         Collection<PathMatcher> matchers = singletonList(
                 FileSystems.getDefault().getPathMatcher("glob:**/build.gradle"));
 
-        assertThat(DefaultProjectParser.isExcluded(null, matchers, Paths.get("module/build.gradle")))
+        assertThat(DefaultProjectParser.isExcluded(null, null, matchers, Paths.get("module/build.gradle")))
                 .as("subdirectory file should match **/build.gradle directly")
                 .isTrue();
     }

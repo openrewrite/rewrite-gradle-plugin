@@ -54,7 +54,7 @@ public class RewriteExtension {
     private final List<String> activeStyles = new ArrayList<>();
     private boolean configFileSetDeliberately;
 
-    protected final Project project;
+    private final Project project;
 
     /**
      * Path to the OpenRewrite YAML configuration file.
@@ -263,7 +263,7 @@ public class RewriteExtension {
         return activeRecipes;
     }
 
-    public Properties getVersionProps() {
+    private Properties getVersionProps() {
         if (versionProps == null) {
             try (InputStream is = RewriteExtension.class.getResourceAsStream("/rewrite/versions.properties")) {
                 versionProps = new Properties();
@@ -287,7 +287,7 @@ public class RewriteExtension {
 
     @Nullable
     private String rewritePolyglotVersion;
-    public String getRewritePolyglotVersion() {
+    String getRewritePolyglotVersion() {
         if (rewritePolyglotVersion == null) {
             return getVersionProps().getProperty("org.openrewrite:rewrite-polyglot");
         }
@@ -296,7 +296,7 @@ public class RewriteExtension {
 
     @Nullable
     private String rewriteGradleModelVersion;
-    public String getRewriteGradleModelVersion() {
+    String getRewriteGradleModelVersion() {
         if (rewriteGradleModelVersion == null) {
             rewriteGradleModelVersion = getVersionProps().getProperty("org.openrewrite.gradle.tooling:model");
         }
@@ -331,19 +331,11 @@ public class RewriteExtension {
         this.logCompilationWarningsAndErrors = logCompilationWarningsAndErrors;
     }
 
-    public Provider<File> getCheckstyleConfigProvider() {
-        return checkstyleConfigProvider;
-    }
-
-    public void setCheckstyleConfigProvider(Provider<File> checkstyleConfigProvider) {
+    void setCheckstyleConfigProvider(Provider<File> checkstyleConfigProvider) {
         this.checkstyleConfigProvider = checkstyleConfigProvider;
     }
 
-    public Provider<Map<String, Object>> getCheckstylePropertiesProvider() {
-        return checkstylePropertiesProvider;
-    }
-
-    public void setCheckstylePropertiesProvider(Provider<Map<String, Object>> checkstylePropertiesProvider) {
+    void setCheckstylePropertiesProvider(Provider<Map<String, Object>> checkstylePropertiesProvider) {
         this.checkstylePropertiesProvider = checkstylePropertiesProvider;
     }
 
@@ -439,11 +431,11 @@ public class RewriteExtension {
         this.sizeThresholdMb = thresholdMb;
     }
 
-    public String getJacksonModuleKotlinVersion() {
+    String getJacksonModuleKotlinVersion() {
         return getVersionProps().getProperty("com.fasterxml.jackson.module:jackson-module-kotlin");
     }
 
-    public String getRocksdbJniVersion() {
+    String getRocksdbJniVersion() {
         return getVersionProps().getProperty("org.rocksdb:rocksdbjni");
     }
 

@@ -404,4 +404,62 @@ class RewriteDryRunTest : RewritePluginTest {
         assertThat(rewriteDryRunResult.outcome).isEqualTo(TaskOutcome.SUCCESS)
         assertThat(File(projectDir, "build/reports/rewrite/rewrite.patch")).exists()
     }
+
+    @Test
+    fun `gradle wrapper files are parsed once in a multi-project build`() {
+        wrapperProject()
+        val result = runGradle(projectDir, taskName())
+
+        assertThat(result.task(":${taskName()}")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        assertThat(result.output).containsOnlyOnce("would make changes to gradle/wrapper/gradle-wrapper.properties")
+    }
+
+    @Test
+    fun `gradle wrapper files can be excluded`() {
+        wrapperProject("exclusion(\"gradle/wrapper/gradle-wrapper.properties\")")
+        val result = runGradle(projectDir, taskName())
+
+        assertThat(result.task(":${taskName()}")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        assertThat(result.output).contains("Applying recipes would make no changes")
+    }
+
+    private fun wrapperProject(rewriteConfiguration: String = "") {
+        gradleProject(projectDir) {
+            buildGradle(
+                """
+                plugins {
+                    id("java")
+                    id("org.openrewrite.rewrite")
+                }
+
+                $REPOSITORIES
+
+                rewrite {
+                    activeRecipe("org.openrewrite.gradle.FindDistributionUrl")
+                    $rewriteConfiguration
+                }
+            """
+            )
+            propertiesFile(
+                "gradle/wrapper/gradle-wrapper.properties",
+                "distributionUrl=https\\://services.gradle.org/distributions/gradle-6.8.3-bin.zip"
+            )
+            rewriteYaml(
+                """
+                type: specs.openrewrite.org/v1beta/recipe
+                name: org.openrewrite.gradle.FindDistributionUrl
+                description: Test.
+                recipeList:
+                  - org.openrewrite.properties.search.FindProperties:
+                      propertyKey: distributionUrl
+            """
+            )
+            subproject("a") {
+                buildGradle("plugins { id('java') }")
+            }
+            subproject("b") {
+                buildGradle("plugins { id('java') }")
+            }
+        }
+    }
 }

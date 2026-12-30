@@ -16,7 +16,6 @@
 package org.openrewrite.gradle;
 
 import org.gradle.api.Project;
-import org.gradle.internal.service.ServiceRegistry;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
@@ -26,7 +25,6 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -34,14 +32,14 @@ import java.util.function.Consumer;
 
 import static java.util.stream.Collectors.toList;
 
-public class DelegatingProjectParser implements GradleProjectParser {
+class DelegatingProjectParser implements GradleProjectParser {
     @Nullable
-    protected static List<URL> rewriteClasspath;
+    private static List<URL> rewriteClasspath;
     @Nullable
-    protected static RewriteClassLoader rewriteClassLoader;
-    protected final GradleProjectParser gpp;
+    private static RewriteClassLoader rewriteClassLoader;
+    private final GradleProjectParser gpp;
 
-    public DelegatingProjectParser(Project project, RewriteExtension extension, Set<Path> classpath) {
+    DelegatingProjectParser(Project project, RewriteExtension extension, Set<Path> classpath) {
         try {
             List<URL> classpathUrls = classpath.stream()
                     .map(Path::toUri)
@@ -93,21 +91,11 @@ public class DelegatingProjectParser implements GradleProjectParser {
     }
 
     @Override
-    public List<String> getAvailableStyles() {
-        return unwrapInvocationException(gpp::getAvailableStyles);
-    }
-
-    @Override
-    public void discoverRecipes(ServiceRegistry serviceRegistry) {
+    public void discoverRecipes() {
         unwrapInvocationException(() -> {
-            gpp.discoverRecipes(serviceRegistry);
+            gpp.discoverRecipes();
             return null;
         });
-    }
-
-    @Override
-    public Collection<Path> listSources() {
-        return unwrapInvocationException(gpp::listSources);
     }
 
     @Override
@@ -126,15 +114,7 @@ public class DelegatingProjectParser implements GradleProjectParser {
         });
     }
 
-    @Override
-    public void shutdownRewrite() {
-        unwrapInvocationException(() -> {
-            gpp.shutdownRewrite();
-            return null;
-        });
-    }
-
-    protected URL jarContainingResource(String resourcePath) {
+    private URL jarContainingResource(String resourcePath) {
         try {
             if (resourcePath.startsWith("jar:")) {
                 resourcePath = resourcePath.substring(4);
