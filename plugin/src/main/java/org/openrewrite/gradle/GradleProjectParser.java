@@ -33,14 +33,6 @@ public interface GradleProjectParser {
 
     void discoverRecipes(ServiceRegistry serviceRegistry);
 
-    /**
-     * @deprecated Use {@link #discoverRecipes(ServiceRegistry)} instead.
-     */
-    @Deprecated
-    default void discoverRecipes(boolean interactive, ServiceRegistry serviceRegistry) {
-        discoverRecipes(serviceRegistry);
-    }
-
     void run(Consumer<Throwable> onError);
 
     void dryRun(Path reportPath, boolean dumpGcActivity, Consumer<Throwable> onError);
