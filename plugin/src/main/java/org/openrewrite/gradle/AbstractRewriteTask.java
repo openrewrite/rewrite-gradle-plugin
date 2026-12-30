@@ -19,7 +19,6 @@ import org.gradle.api.DefaultTask;
 import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.Input;
-import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.options.Option;
 import org.gradle.util.GradleVersion;
 import org.gradle.work.DisableCachingByDefault;
@@ -36,10 +35,10 @@ import static java.util.stream.Collectors.toSet;
 
 @DisableCachingByDefault(because = "Rewrite tasks act on source files in place and are not safe to cache")
 public abstract class AbstractRewriteTask extends DefaultTask {
-    protected @Nullable Provider<Set<File>> resolvedDependencies;
-    protected boolean dumpGcActivity;
-    protected @Nullable GradleProjectParser gpp;
-    protected @Nullable RewriteExtension extension;
+    private @Nullable Provider<Set<File>> resolvedDependencies;
+    private boolean dumpGcActivity;
+    private @Nullable GradleProjectParser gpp;
+    private @Nullable RewriteExtension extension;
 
     protected AbstractRewriteTask() {
         if (GradleVersion.current().compareTo(GradleVersion.version("7.4")) >= 0) {
@@ -47,16 +46,12 @@ public abstract class AbstractRewriteTask extends DefaultTask {
         }
     }
 
-    public <T extends AbstractRewriteTask> T setExtension(RewriteExtension extension) {
+    void setExtension(RewriteExtension extension) {
         this.extension = extension;
-        //noinspection unchecked
-        return (T) this;
     }
 
-    public <T extends AbstractRewriteTask> T setResolvedDependencies(Provider<Set<File>> resolvedDependencies) {
+    void setResolvedDependencies(Provider<Set<File>> resolvedDependencies) {
         this.resolvedDependencies = resolvedDependencies;
-        //noinspection unchecked
-        return (T) this;
     }
 
     @Option(description = "Dump GC activity related to parsing.", option = "dumpGcActivity")
@@ -74,8 +69,7 @@ public abstract class AbstractRewriteTask extends DefaultTask {
         throw new AssertionError("unexpected; getProjectLayout() should be overridden by Gradle");
     }
 
-    @Internal
-    protected <T extends GradleProjectParser> T getProjectParser() {
+    GradleProjectParser projectParser() {
         if (gpp == null) {
             if (extension == null) {
                 throw new IllegalArgumentException("Must configure extension");
@@ -92,18 +86,17 @@ public abstract class AbstractRewriteTask extends DefaultTask {
                     .collect(toSet());
             gpp = new DelegatingProjectParser(getProject(), extension, classpath);
         }
-        //noinspection unchecked
-        return (T) gpp;
+        return gpp;
     }
 
     @Input
     public List<String> getActiveRecipes() {
-        return getProjectParser().getActiveRecipes();
+        return projectParser().getActiveRecipes();
     }
 
     @Input
     public List<String> getActiveStyles() {
-        return getProjectParser().getActiveStyles();
+        return projectParser().getActiveStyles();
     }
 
 }

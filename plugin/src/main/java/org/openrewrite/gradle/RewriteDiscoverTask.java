@@ -31,6 +31,6 @@ public class RewriteDiscoverTask extends AbstractRewriteTask {
 
     @TaskAction
     public void run() {
-        getProjectParser().discoverRecipes(getServices());
+        projectParser().discoverRecipes();
     }
 }

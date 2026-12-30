@@ -34,7 +34,6 @@ import org.gradle.api.tasks.SourceSetContainer;
 import org.gradle.api.tasks.compile.CompileOptions;
 import org.gradle.api.tasks.compile.GroovyCompile;
 import org.gradle.api.tasks.compile.JavaCompile;
-import org.gradle.internal.service.ServiceRegistry;
 import org.gradle.invocation.DefaultGradle;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 import org.gradle.util.GradleVersion;
@@ -48,7 +47,6 @@ import org.openrewrite.config.YamlResourceLoader;
 import org.openrewrite.gradle.GradleParser;
 import org.openrewrite.gradle.GradleProjectParser;
 import org.openrewrite.gradle.RewriteExtension;
-import org.openrewrite.gradle.SanitizedMarkerPrinter;
 import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.gradle.marker.GradleProjectBuilder;
 import org.openrewrite.gradle.marker.GradleSettings;
@@ -81,7 +79,8 @@ import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.cache.InMemoryMavenPomCache;
 import org.openrewrite.maven.cache.MavenPomCache;
 import org.openrewrite.maven.tree.GroupArtifactVersion;
-import org.openrewrite.polyglot.*;
+import org.openrewrite.polyglot.OmniParser;
+import org.openrewrite.polyglot.SourceFileStream;
 import org.openrewrite.properties.PropertiesParser;
 import org.openrewrite.quark.Quark;
 import org.openrewrite.quark.QuarkParser;
@@ -120,13 +119,13 @@ public class DefaultProjectParser implements GradleProjectParser {
     private static final Logger logger = Logging.getLogger(DefaultProjectParser.class);
     private static @Nullable MavenPomCache pomCache;
     private final AtomicBoolean firstWarningLogged = new AtomicBoolean(false);
-    protected final Path baseDir;
-    protected final RewriteExtension extension;
-    protected final Project project;
+    private final Path baseDir;
+    private final RewriteExtension extension;
+    private final Project project;
     private final List<Marker> sharedProvenance;
 
     @Nullable
-    protected final Repository repository;
+    private final Repository repository;
 
     @Nullable
     private DirCache dirCache;
@@ -158,16 +157,12 @@ public class DefaultProjectParser implements GradleProjectParser {
                 .collect(toList());
     }
 
-    protected JavaTypeCache createTypeCache() {
-        return new JavaTypeCache();
-    }
-
     /**
      * Attempt to determine the root of the git repository for the given project.
      * Many Gradle builds co-locate the build root with the git repository root, but that is not required.
      * If no git repository can be located in any folder containing the build, the build root will be returned.
      */
-    static Path repositoryRoot(Project project) {
+    private static Path repositoryRoot(Project project) {
         Path buildRoot = project.getRootProject().getProjectDir().toPath();
         Path maybeBaseDir = buildRoot;
         while (maybeBaseDir != null && !Files.exists(maybeBaseDir.resolve(".git"))) {
@@ -179,7 +174,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         return maybeBaseDir;
     }
 
-    static @Nullable Repository getRepository(Path rootDir) {
+    private static @Nullable Repository getRepository(Path rootDir) {
         try {
             // Repository is closed in `shutdownRewrite()`
             //noinspection resource
@@ -250,14 +245,13 @@ public class DefaultProjectParser implements GradleProjectParser {
         return Arrays.asList(activeStyle.split(","));
     }
 
-    @Override
-    public List<String> getAvailableStyles() {
+    private List<String> getAvailableStyles() {
         return environment().listStyles().stream().map(NamedStyles::getName).collect(toList());
     }
 
     @Override
-    public void discoverRecipes(ServiceRegistry serviceRegistry) {
-        Collection<RecipeDescriptor> availableRecipeDescriptors = this.listRecipeDescriptors();
+    public void discoverRecipes() {
+        Collection<RecipeDescriptor> availableRecipeDescriptors = environment().listRecipeDescriptors();
 
         List<String> activeRecipes = getActiveRecipes();
         List<String> availableStyles = getAvailableStyles();
@@ -291,10 +285,6 @@ public class DefaultProjectParser implements GradleProjectParser {
         logger.quiet("Configured with " + activeRecipes.size() + " active recipes and " + activeStyles.size() + " active styles.");
     }
 
-    public Collection<RecipeDescriptor> listRecipeDescriptors() {
-        return environment().listRecipeDescriptors();
-    }
-
     private static String indent(int indent, CharSequence content) {
         StringBuilder prefix = repeat(indent);
         return prefix.append(content).toString();
@@ -306,32 +296,6 @@ public class DefaultProjectParser implements GradleProjectParser {
             buffer.append(LOG_INDENT_INCREMENT);
         }
         return buffer;
-    }
-
-    @Override
-    public Collection<Path> listSources() {
-        // Use a sorted collection so that gradle input detection isn't thrown off by ordering
-        Set<Path> result = new TreeSet<>(omniParser(emptySet(), project).acceptedPaths(
-                baseDir,
-                project.getProjectDir().toPath()));
-        if (isAndroidProject(project)) {
-            getAndroidProjectParser().findSourceDirectories(project)
-                    .stream()
-                    .map(Path::toAbsolutePath)
-                    .map(Path::normalize)
-                    .forEach(result::add);
-        } else {
-            for (SourceSet sourceSet : findGradleSourceSets(project)) {
-                sourceSet.getAllSource()
-                        .getFiles()
-                        .stream()
-                        .map(File::toPath)
-                        .map(Path::toAbsolutePath)
-                        .map(Path::normalize)
-                        .forEach(result::add);
-            }
-        }
-        return result;
     }
 
     @Override
@@ -377,7 +341,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         }
     }
 
-    public void dryRun(Path reportPath, ResultsContainer results) {
+    private void dryRun(Path reportPath, ResultsContainer results) {
         try {
             RuntimeException firstException = results.getFirstException();
             if (firstException != null) {
@@ -462,7 +426,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         run(listResults(ctx), ctx);
     }
 
-    public void run(ResultsContainer results, ExecutionContext ctx) {
+    private void run(ResultsContainer results, ExecutionContext ctx) {
         try {
             if (results.isNotEmpty()) {
                 Duration estimateTimeSaved = Duration.ZERO;
@@ -638,7 +602,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         }
     }
 
-    protected Environment environment() {
+    private Environment environment() {
         if (environment == null) {
             Map<Object, Object> gradleProps = project.getProperties().entrySet().stream()
                     .filter(entry -> entry.getKey() != null && entry.getValue() != null)
@@ -667,7 +631,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         return environment;
     }
 
-    public Stream<SourceFile> parse(ExecutionContext ctx) {
+    private Stream<SourceFile> parse(ExecutionContext ctx) {
         Stream<SourceFile> builder = Stream.of();
         Set<Path> alreadyParsed = new HashSet<>();
         if (project == project.getRootProject()) {
@@ -689,13 +653,10 @@ public class DefaultProjectParser implements GradleProjectParser {
         return ((ProjectInternal) subproject).getOwner().fromMutableState(p -> parse(p, alreadyParsed, ctx));
     }
 
-    public Stream<SourceFile> parse(Project subproject, Set<Path> alreadyParsed, ExecutionContext ctx) {
-        String cliPort = System.getenv("MODERNE_CLI_PORT");
-        try (ProgressBar progressBar = StringUtils.isBlank(cliPort) ? new NoopProgressBar() :
-                new RemoteProgressBarSender(Integer.parseInt(cliPort))) {
-            SourceFileStream sourceFileStream = SourceFileStream.build(
-                    subproject.getPath(),
-                    projectName -> progressBar.intermediateResult(":" + projectName));
+    private Stream<SourceFile> parse(Project subproject, Set<Path> alreadyParsed, ExecutionContext ctx) {
+        try {
+            SourceFileStream sourceFileStream = SourceFileStream.build(subproject.getPath(), s -> {
+            });
 
             Collection<PathMatcher> exclusions = extension.getExclusions().stream()
                     .map(pattern -> subproject.getProjectDir().toPath().getFileSystem().getPathMatcher("glob:" + pattern))
@@ -733,7 +694,6 @@ public class DefaultProjectParser implements GradleProjectParser {
             if (isAndroidProject(subproject)) {
                 projectSourceFileStream = parseAndroidProjectSourceSets(
                         subproject,
-                        progressBar,
                         buildDirPath,
                         alreadyParsed,
                         exclusions,
@@ -741,7 +701,6 @@ public class DefaultProjectParser implements GradleProjectParser {
             } else {
                 projectSourceFileStream = parseGradleProjectSourceSets(
                         subproject,
-                        progressBar,
                         buildDirPath,
                         alreadyParsed,
                         exclusions,
@@ -763,9 +722,6 @@ public class DefaultProjectParser implements GradleProjectParser {
             SourceFileStream gradleFiles = parseGradleFiles(subproject, exclusions, alreadyParsed, ctx);
             sourceFileStream = sourceFileStream.concat(gradleFiles, gradleFiles.size());
 
-            SourceFileStream gradleWrapperFiles = parseGradleWrapperFiles(exclusions, alreadyParsed, ctx);
-            sourceFileStream = sourceFileStream.concat(gradleWrapperFiles, gradleWrapperFiles.size());
-
             SourceFileStream nonProjectResources = parseNonProjectResources(subproject, alreadyParsed, ctx);
             sourceFileStream = sourceFileStream.concat(nonProjectResources, nonProjectResources.size());
 
@@ -783,20 +739,18 @@ public class DefaultProjectParser implements GradleProjectParser {
     }
 
     private SourceFileStream parseGradleProjectSourceSets(Project subproject,
-                                                          ProgressBar progressBar,
                                                           Path buildDir,
                                                           Set<Path> alreadyParsed,
                                                           Collection<PathMatcher> exclusions,
                                                           ExecutionContext ctx) {
-        SourceFileStream sourceFileStream = SourceFileStream.build(
-                subproject.getPath(),
-                projectName -> progressBar.intermediateResult(":" + projectName));
+        SourceFileStream sourceFileStream = SourceFileStream.build(subproject.getPath(), s -> {
+        });
 
         for (SourceSet sourceSet : findGradleSourceSets(subproject)) {
             Stream<SourceFile> sourceSetSourceFiles = Stream.of();
             int sourceSetSize = 0;
 
-            JavaTypeCache javaTypeCache = createTypeCache();
+            JavaTypeCache javaTypeCache = new JavaTypeCache();
             JavaCompile javaCompileTask = (JavaCompile) subproject.getTasks()
                     .getByName(sourceSet.getCompileJavaTaskName());
             JavaVersion javaVersion = getJavaVersion(subproject, javaCompileTask);
@@ -958,14 +912,12 @@ public class DefaultProjectParser implements GradleProjectParser {
 
     private SourceFileStream parseAndroidProjectSourceSets(
             Project subproject,
-            ProgressBar progressBar,
             Path buildDir,
             Set<Path> alreadyParsed,
             Collection<PathMatcher> exclusions,
             ExecutionContext ctx) {
         return getAndroidProjectParser().parseProjectSourceSets(
                 subproject,
-                progressBar,
                 buildDir,
                 alreadyParsed,
                 exclusions,
@@ -1037,7 +989,7 @@ public class DefaultProjectParser implements GradleProjectParser {
                 .map(File::toPath)
                 .collect(toList());
 
-        JavaTypeCache typeCache = createTypeCache();
+        JavaTypeCache typeCache = new JavaTypeCache();
         return GradleParser.builder()
                 .groovyParser(GroovyParser.builder()
                         .typeCache(typeCache)
@@ -1201,33 +1153,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         return null;
     }
 
-    /**
-     * Parse Gradle wrapper files separately from other resource files, as Moderne CLI skips `parseNonProjectResources`.
-     */
-    private SourceFileStream parseGradleWrapperFiles(Collection<PathMatcher> exclusions, Set<Path> alreadyParsed, ExecutionContext ctx) {
-        Stream<SourceFile> sourceFiles = Stream.empty();
-        int fileCount = 0;
-        if (project == project.getRootProject()) {
-            OmniParser omniParser = omniParser(alreadyParsed, project);
-            List<Path> gradleWrapperFiles = Stream.of(
-                            "gradlew",
-                            "gradlew.bat",
-                            "gradle/wrapper/gradle-wrapper.jar",
-                            "gradle/wrapper/gradle-wrapper.properties")
-                    .map(project::file)
-                    .filter(File::exists)
-                    .map(File::toPath)
-                    .filter(it -> !isExcluded(repository, dirCache(), exclusions, it))
-                    .filter(omniParser::accept)
-                    .collect(toList());
-            sourceFiles = omniParser.parse(gradleWrapperFiles, baseDir, ctx);
-            fileCount = gradleWrapperFiles.size();
-        }
-        return SourceFileStream.build("wrapper", s -> {
-        }).concat(sourceFiles, fileCount);
-    }
-
-    protected SourceFileStream parseNonProjectResources(Project subproject, Set<Path> alreadyParsed, ExecutionContext ctx) {
+    private SourceFileStream parseNonProjectResources(Project subproject, Set<Path> alreadyParsed, ExecutionContext ctx) {
         //Collect any additional yaml/properties/xml files that are NOT already in a source set.
         OmniParser omniParser = omniParser(alreadyParsed, subproject);
         List<Path> accepted = omniParser.acceptedPaths(baseDir, subproject.getProjectDir().toPath());
@@ -1345,7 +1271,7 @@ public class DefaultProjectParser implements GradleProjectParser {
                         .collect(toList());
 
                 if (!kotlinPaths.isEmpty()) {
-                    JavaTypeCache javaTypeCache = createTypeCache();
+                    JavaTypeCache javaTypeCache = new JavaTypeCache();
                     KotlinParser kp = KotlinParser.builder()
                             .classpath(dependencyPaths)
                             .typeCache(javaTypeCache)
@@ -1397,18 +1323,6 @@ public class DefaultProjectParser implements GradleProjectParser {
         return dirCache;
     }
 
-    static boolean isExcluded(@Nullable Repository repository, Collection<PathMatcher> exclusions, Path path) {
-        DirCache dirCache = null;
-        if (repository != null) {
-            try {
-                dirCache = repository.readDirCache();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-        return isExcluded(repository, dirCache, exclusions, path);
-    }
-
     static boolean isExcluded(@Nullable Repository repository, @Nullable DirCache dirCache, Collection<PathMatcher> exclusions, Path path) {
         for (PathMatcher excluded : exclusions) {
             if (excluded.matches(path)) {
@@ -1447,7 +1361,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         return styles;
     }
 
-    protected ResultsContainer listResults(ExecutionContext ctx) {
+    private ResultsContainer listResults(ExecutionContext ctx) {
         if (extension.getPomCacheEnabled()) {
             MavenExecutionContextView.view(ctx).setPomCache(getPomCache(extension.getPomCacheDirectory()));
         }
@@ -1512,8 +1426,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         return new ResultsContainer(baseDir, recipeRun);
     }
 
-    @Override
-    public void shutdownRewrite() {
+    private void shutdownRewrite() {
         REPO_ROOT_TO_PROVENANCE.clear();
         GradleProjectBuilder.clearCaches();
         if (repository != null) {
@@ -1602,7 +1515,7 @@ public class DefaultProjectParser implements GradleProjectParser {
         };
     }
 
-    protected void logRecipesThatMadeChanges(Result result) {
+    private void logRecipesThatMadeChanges(Result result) {
         String indent = "    ";
         String prefix = "    ";
         for (RecipeDescriptor recipeDescriptor : result.getRecipeDescriptorsThatMadeChanges()) {

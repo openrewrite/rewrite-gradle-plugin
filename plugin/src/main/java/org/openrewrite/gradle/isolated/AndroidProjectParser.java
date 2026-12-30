@@ -35,7 +35,6 @@ import org.openrewrite.jgit.dircache.DirCache;
 import org.openrewrite.jgit.lib.Repository;
 import org.openrewrite.kotlin.KotlinParser;
 import org.openrewrite.polyglot.OmniParser;
-import org.openrewrite.polyglot.ProgressBar;
 import org.openrewrite.polyglot.SourceFileStream;
 import org.openrewrite.style.NamedStyles;
 
@@ -85,15 +84,13 @@ class AndroidProjectParser {
     }
 
     SourceFileStream parseProjectSourceSets(Project project,
-                                            ProgressBar progressBar,
                                             Path buildDir,
                                             Set<Path> alreadyParsed,
                                             Collection<PathMatcher> exclusions,
                                             ExecutionContext ctx,
                                             OmniParser omniParser) {
-        SourceFileStream sourceFileStream = SourceFileStream.build(
-                project.getPath(),
-                projectName -> progressBar.intermediateResult(":" + projectName));
+        SourceFileStream sourceFileStream = SourceFileStream.build(project.getPath(), s -> {
+        });
 
         for (AndroidProjectVariant variant : findAndroidProjectVariants(project)) {
             JavaVersion javaVersion = getJavaVersion(project);
@@ -207,19 +204,7 @@ class AndroidProjectParser {
         return sourceFileStream;
     }
 
-    Collection<Path> findSourceDirectories(Project project) {
-        Set<Path> sourceDirectories = new HashSet<>();
-        for (AndroidProjectVariant variant : findAndroidProjectVariants(project)) {
-            for (String sourceSetName : variant.getSourceSetNames()) {
-                sourceDirectories.addAll(variant.getJavaDirectories(sourceSetName));
-                sourceDirectories.addAll(variant.getKotlinDirectories(sourceSetName));
-                sourceDirectories.addAll(variant.getResourcesDirectories(sourceSetName));
-            }
-        }
-        return sourceDirectories;
-    }
-
-    private List<AndroidProjectVariant> findAndroidProjectVariants(Project project) {
+    List<AndroidProjectVariant> findAndroidProjectVariants(Project project) {
         List<AndroidProjectVariant> variants = new ArrayList<>();
         Object extension = project.getExtensions().findByName("android");
         if (extension == null) {
@@ -281,7 +266,7 @@ class AndroidProjectParser {
                 targetCompatibility);
     }
 
-    Charset getSourceFileEncoding(Project project) {
+    private Charset getSourceFileEncoding(Project project) {
         Object extension = project.getExtensions().findByName("android");
         if (extension instanceof BaseExtension) {
             try {

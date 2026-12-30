@@ -24,7 +24,7 @@ import org.openrewrite.gradle.RewriteExtension;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
-import java.util.Collection;
+import java.util.List;
 
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,10 +59,10 @@ class AndroidProjectParserTest {
         AndroidProjectParser parser = createParser(tempDir, project);
 
         // when
-        Collection<Path> dirs = parser.findSourceDirectories(project);
+        List<AndroidProjectVariant> variants = parser.findAndroidProjectVariants(project);
 
         // then - should return empty without throwing
-        assertThat(dirs).isEmpty();
+        assertThat(variants).isEmpty();
     }
 
     /**
@@ -77,10 +77,10 @@ class AndroidProjectParserTest {
         AndroidProjectParser parser = createParser(tempDir, project);
 
         // when
-        Collection<Path> dirs = parser.findSourceDirectories(project);
+        List<AndroidProjectVariant> variants = parser.findAndroidProjectVariants(project);
 
         // then - should return empty without throwing
-        assertThat(dirs).isEmpty();
+        assertThat(variants).isEmpty();
     }
 
     /**
@@ -94,10 +94,10 @@ class AndroidProjectParserTest {
         AndroidProjectParser parser = createParser(tempDir, project);
 
         // when
-        Collection<Path> dirs = parser.findSourceDirectories(project);
+        List<AndroidProjectVariant> variants = parser.findAndroidProjectVariants(project);
 
         // then - should return empty without throwing
-        assertThat(dirs).isEmpty();
+        assertThat(variants).isEmpty();
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

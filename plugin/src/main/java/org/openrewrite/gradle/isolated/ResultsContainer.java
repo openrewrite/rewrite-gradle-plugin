@@ -33,17 +33,15 @@ import java.util.stream.Stream;
 
 import static java.util.Collections.emptyList;
 
-public class ResultsContainer {
-    final Path projectRoot;
-    final RecipeRun recipeRun;
+class ResultsContainer {
+    private final Path projectRoot;
     final List<Result> generated = new ArrayList<>();
     final List<Result> deleted = new ArrayList<>();
     final List<Result> moved = new ArrayList<>();
     final List<Result> refactoredInPlace = new ArrayList<>();
 
-    public ResultsContainer(Path projectRoot, @Nullable RecipeRun recipeRun) {
+    ResultsContainer(Path projectRoot, @Nullable RecipeRun recipeRun) {
         this.projectRoot = projectRoot;
-        this.recipeRun = recipeRun;
         if (recipeRun != null) {
             for (Result result : recipeRun.getChangeset().getAllResults()) {
                 if (result.getBefore() == null && result.getAfter() == null) {
@@ -80,7 +78,7 @@ public class ResultsContainer {
         }
     }
 
-    public @Nullable RuntimeException getFirstException() {
+    @Nullable RuntimeException getFirstException() {
         for (Result result : generated) {
             for (RuntimeException error : getRecipeErrors(result)) {
                 return error;
@@ -121,18 +119,18 @@ public class ResultsContainer {
         return exceptions;
     }
 
-    public Path getProjectRoot() {
+    Path getProjectRoot() {
         return projectRoot;
     }
 
-    public boolean isNotEmpty() {
+    boolean isNotEmpty() {
         return !generated.isEmpty() || !deleted.isEmpty() || !moved.isEmpty() || !refactoredInPlace.isEmpty();
     }
 
     /**
      * List directories that are empty as a result of applying recipe changes
      */
-    public List<Path> newlyEmptyDirectories() {
+    List<Path> newlyEmptyDirectories() {
         Set<Path> maybeEmptyDirectories = new LinkedHashSet<>();
         for (Result result : moved) {
             assert result.getBefore() != null;
